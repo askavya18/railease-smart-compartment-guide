@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RailEase - Smart Coach Guide</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #172033;
+}
+
+header {
+  background: #102a43;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+
+header h1 {
+  margin: 0 0 8px;
+}
+
+header p {
+  margin: 0;
+  color: #d2e5f5;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+  padding: 20px;
+}
+
+.search {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+input, select, button {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #ccd5e0;
+  font-size: 15px;
+}
+
+input, select {
+  flex: 1;
+  min-width: 150px;
+}
+
+button {
+  background: #1769aa;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.88;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.summary-card {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+}
+
+.summary-card h2 {
+  margin: 8px 0;
+  color: #1769aa;
+}
+
+.coaches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 15px;
+}
+
+.coach {
+  background: white;
+  padding: 18px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+}
+
+.coach.recommended {
+  border-color: #16a36a;
+}
+
+.coach h2 {
+  margin-top: 0;
+}
+
+.progress {
+  height: 14px;
+  background: #e4e9ef;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.bar {
+  height: 100%;
+  width: 0%;
+  background: #18a36a;
+  transition: width 0.4s;
+}
+
+.status {
+  font-weight: bold;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.controls button {
+  flex: 1;
+  font-size: 13px;
+}
+
+.recommendation {
+  background: #e0f5e9;
+  border: 1px solid #9bd7b5;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.recommendation h2 {
+  color: #117b49;
+}
+
+.small {
+  font-size: 13px;
+  color: #667085;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #667085;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🚆 RailEase</h1>
+  <p>Smart Coach Occupancy & Boarding Assistant</p>
+  <p>Know your coach before you board.</p>
+</header>
+
+<div class="container">
+
+  <div class="search">
+    <input id="train" placeholder="Train number / train name"
+           value="12627">
+    <input id="station" placeholder="Boarding station"
+           value="Bengaluru">
+    <button onclick="loadTrain()">Load Train</button>
+  </div>
+
+  <div class="summary">
+    <div class="summary-card">
+      <div>Total Passengers</div>
+      <h2 id="total">333</h2>
+    </div>
+
+    <div class="summary-card">
+      <div>Passengers Entered</div>
+      <h2 id="entered">0</h2>
+    </div>
+
+    <div class="summary-card">
+      <div>Passengers Exited</div>
+      <h2 id="exited">0</h2>
+    </div>
+
+    <div class="summary-card">
+      <div>Total Coaches</div>
+      <h2 id="coachCount">4</h2>
+    </div>
+  </div>
+
+  <div class="recommendation" id="recommendation">
+    <h2>⭐ Best Coach Recommendation</h2>
+    <p id="recommendText">
+      Coach S2 is comparatively less crowded.
+    </p>
+  </div>
+
+  <h2>Coach Occupancy</h2>
+  <p class="small">
+    Simulated sensor data — demonstration only, not actual train data.
+  </p>
+
+  <div class="coaches" id="coaches"></div>
+
+  <br>
+
+  <button onclick="simulate()">
+    🔄 Simulate Sensor Activity
+  </button>
+
+  <button onclick="resetData()" style="background:#596579">
+    Reset Simulation
+  </button>
+
+</div>
+
+<footer>
+  RailEase Buildathon Prototype | Software-based sensor simulation
+</footer>
+
+<script>
+const capacity = 120;
+
+let initial = [112, 78, 95, 48];
+
+let coaches = initial.map((count, i) => ({
+  name: "S" + (i + 1),
+  passengers: count,
+  entered: 0,
+  exited: 0
+}));
+
+let totalEntered = 0;
+let totalExited = 0;
+
+function loadTrain() {
+  const train = document.getElementById("train").value;
+  const station = document.getElementById("station").value;
+
+  alert("Demo train " + train +
+        " loaded for station " + station +
+        ". Occupancy is simulated.");
+
+  render();
+}
+
+function render() {
+  const container = document.getElementById("coaches");
+
+  container.innerHTML = "";
+
+  coaches.forEach((coach, i) => {
+    const percentage =
+      Math.round((coach.passengers / capacity) * 100);
+
+    let status = "Less crowded";
+    let color = "#18a36a";
+
+    if (percentage >= 80) {
+      status = "Crowded";
+      color = "#e34d4d";
+    } else if (percentage >= 60) {
+      status = "Moderate";
+      color = "#e6a329";
+    }
+
+    const card = document.createElement("div");
+    card.className = "coach";
+
+    card.innerHTML = `
+      <h2>Coach ${coach.name}</h2>
+
+      <p>Passengers inside:
+         <b>${coach.passengers}</b> / ${capacity}
+      </p>
+
+      <p>Occupancy: <b>${percentage}%</b></p>
+
+      <div class="progress">
+        <div class="bar" style="
+          width:${percentage}%;
+          background:${color};
+        "></div>
+      </div>
+
+      <p class="status" style="color:${color}">
+        ${status}
+      </p>
+
+      <p>Entered: ${coach.entered}</p>
+      <p>Exited: ${coach.exited}</p>
+
+      <div class="controls">
+        <button onclick="enterCoach(${i})">
+          + Enter
+        </button>
+
+        <button onclick="exitCoach(${i})">
+          - Exit
+        </button>
+      </div>
+    `;
+
+    container.appendChild(card);
+  });
+
+  updateSummary();
+  updateRecommendation();
+}
+
+function enterCoach(i) {
+  if (coaches[i].passengers >= capacity) {
+    alert("This coach is at its demo capacity.");
+    return;
+  }
+
+  coaches[i].passengers++;
+  coaches[i].entered++;
+  totalEntered++;
+
+  render();
+}
+
+function exitCoach(i) {
+  if (coaches[i].passengers <= 0) {
+    alert("Coach is empty.");
+    return;
+  }
+
+  coaches[i].passengers--;
+  coaches[i].exited++;
+  totalExited++;
+
+  render();
+}
+
+function simulate() {
+  // Simulate a few random passenger movements
+  for (let n = 0; n < 8; n++) {
+    const i = Math.floor(Math.random() * coaches.length);
+
+    if (Math.random() < 0.55) {
+      if (coaches[i].passengers < capacity) {
+        coaches[i].passengers++;
+        coaches[i].entered++;
+        totalEntered++;
+      }
+    } else {
+      if (coaches[i].passengers > 0) {
+        coaches[i].passengers--;
+        coaches[i].exited++;
+        totalExited++;
+      }
+    }
+  }
+
+  render();
+}
+
+function updateSummary() {
+  const total = coaches.reduce(
+    (sum, coach) => sum + coach.passengers, 0
+  );
+
+  document.getElementById("total").textContent = total;
+  document.getElementById("entered").textContent = totalEntered;
+  document.getElementById("exited").textContent = totalExited;
+  document.getElementById("coachCount").textContent = coaches.length;
+}
+
+function updateRecommendation() {
+  // Recommend the coach with lowest occupancy
+  let best = 0;
+
+  for (let i = 1; i < coaches.length; i++) {
+    if (coaches[i].passengers < coaches[best].passengers) {
+      best = i;
+    }
+  }
+
+  const coach = coaches[best];
+  const percentage =
+    Math.round((coach.passengers / capacity) * 100);
+
+  document.getElementById("recommendText").textContent =
+    "Coach " + coach.name +
+    " is currently the least occupied in this demo, with " +
+    coach.passengers + " passengers (" + percentage +
+    "% occupancy). Consider boarding this coach.";
+
+  document.querySelectorAll(".coach").forEach((card, i) => {
+    card.classList.toggle("recommended", i === best);
+  });
+}
+
+function resetData() {
+  coaches = initial.map((count, i) => ({
+    name: "S" + (i + 1),
+    passengers: count,
+    entered: 0,
+    exited: 0
+  }));
+
+  totalEntered = 0;
+  totalExited = 0;
+
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>
